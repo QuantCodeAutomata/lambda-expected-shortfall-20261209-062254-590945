@@ -56,14 +56,18 @@ EXP3_REFERENCE_TOL = 1e-13  # tolerance used to compute the reference value v* f
 NV_DEMAND_MAX = 100.0  # upper end d_bar of the demand support (not specified in the paper)
 NV_PRICE = 10.0  # selling price p (not specified in the paper)
 NV_COST = 6.0  # unit cost c, 0 < c < p (not specified in the paper)
-NV_LAMBDA_C = 0.0  # logistic location of Lambda in loss units (not specified in the paper)
+NV_LAMBDA_C = 20.0  # logistic location of Lambda in loss units (not specified in the paper)
 NV_LAMBDA_BETA = 0.1  # logistic steepness of Lambda per loss unit (not specified in the paper)
 NV_FIXED_COSTS = [float(v) for v in range(0, 61, 5)]  # grid of additive fixed losses ell (not specified in the paper)
 NV_ES_LEVELS = [0.90, 0.95, 0.99]  # fixed ES levels used as benchmark (not specified in the paper)
-NV_BRUTE_N = 100000  # equally weighted quantile points discretizing the demand in the brute-force check
-NV_BRUTE_Q_STEP = 0.25  # grid step of the order q in the brute-force check
+NV_BRUTE_N = 20000  # equally weighted quantile points discretizing the demand in the brute-force check
+NV_BRUTE_Q_STEP = 0.05  # grid step of the order q in the brute-force check
+NV_BRUTE_Q_MAX = 40.0  # largest order in the brute-force grid (all optimal orders lie below it)
 
 # ---------------------------------------------------------------- Experiment 5 (Section 3.2)
-SENS_LAMBDA_C = 2.0  # logistic location c0 of Lambda (X standard normal; not specified in the paper)
+SENS_X_TILDE = 2.5  # target value of ES_Lambda(X) for X ~ N(0,1); fixes the logistic location c0 (not specified in the paper)
 SENS_LAMBDA_BETA = 1.5  # logistic steepness beta of Lambda (not specified in the paper)
 SENS_EPS_GRID = [10.0 ** (-k) for k in range(1, 9)]  # perturbation sizes (not specified in the paper)
+SENS_GAMMA_BUMP_AMPLITUDE = 0.02  # amplitude of the localized bump perturbation Gamma_2 of Lambda (not specified in the paper)
+SENS_GAMMA_BUMP_WIDTH = 1.0  # width of the bump Gamma_2 in loss units (not specified in the paper)
+SENS_BETA_SWEEP = [0.01, 0.5, 1.5, 3.0, 6.0, 12.0]  # steepness values at fixed x~ and Lambda~ (beta = 0.01 is nearly flat; not specified in the paper)

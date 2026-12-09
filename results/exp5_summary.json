@@ -1,0 +1,33 @@
+{
+  "setting": {
+    "X": "N(0,1)",
+    "Lambda": "1/(1+exp(1.5(x-5.2428)))"
+  },
+  "x_tilde": 2.49999999999295,
+  "lambda_tilde": 0.9839226962484294,
+  "v_tilde": 2.142483344792125,
+  "t_lambda": 0.9754394566500497,
+  "s_lambda": 40.71571160912547,
+  "s_le_1_over_1_minus_lambda_tilde": true,
+  "t_le_lambda_tilde": true,
+  "best_abs_error": {
+    "i_gateaux|Z=1": 9.21254550423356e-09,
+    "i_gateaux|Z=X": 2.5083797261515883e-09,
+    "i_gateaux|Z=X^2": 2.974792323584552e-07,
+    "i_gateaux|Z=max(X,0)": 3.745964916035405e-08,
+    "ii_wasserstein|Z0=1{X>v}/(1-Lambda~)": 2.5009101911166454e-05,
+    "iii_lambda_perturbation|Gamma=Lambda(1-Lambda)": 2.0445738185825846e-08,
+    "iii_lambda_perturbation|Gamma=bump at x~": 3.2122408732959684e-08
+  },
+  "abs_error_at_eps_1e-4": {
+    "i_gateaux|Z=1": 1.1193778385321096e-06,
+    "i_gateaux|Z=X": 6.351889309241798e-05,
+    "i_gateaux|Z=X^2": 0.000754950793577791,
+    "i_gateaux|Z=max(X,0)": 6.351890197420218e-05,
+    "ii_wasserstein|Z0=1{X>v}/(1-Lambda~)": 0.24672812690297263,
+    "iii_lambda_perturbation|Gamma=Lambda(1-Lambda)": 1.0646337016168017e-05,
+    "iii_lambda_perturbation|Gamma=bump at x~": 4.712009997298594e-06
+  },
+  "sweep_s_decreasing_in_beta": true,
+  "sweep_flat_limit_ratio": 0.9964946432363262
+}

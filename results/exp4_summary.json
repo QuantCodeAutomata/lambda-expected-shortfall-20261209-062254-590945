@@ -1,0 +1,20 @@
+{
+  "q_star_strictly_increasing_in_ell": true,
+  "v_star_strictly_increasing_in_ell": true,
+  "alpha_star_decreasing_in_ell": true,
+  "q_ES_constant_in_ell": true,
+  "max_abs_err_v_star_vs_brute": 0.00013355138302678649,
+  "max_abs_err_q_star_vs_brute": 0.024522663584172655,
+  "brute_q_grid_step": 0.05,
+  "max_abs_err_psi_vs_brute_or_quadrature": 7.972497542141355e-07,
+  "q_star_at_ell_min_max": [
+    2.845925534412399,
+    20.0
+  ],
+  "setting": {
+    "demand": "Uniform[0, 100.0]",
+    "p": 10.0,
+    "c": 6.0,
+    "Lambda": "1/(1+exp(0.1(x-20.0)))"
+  }
+}
