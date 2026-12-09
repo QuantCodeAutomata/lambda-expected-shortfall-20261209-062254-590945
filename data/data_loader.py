@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 API_ROOT = "https://quantx-api.limex.pro/apis/dataloader"
 FIELDS = ("open", "high", "low", "close", "volume")
 BATCH_SIZE = 15  # tickers per request; batches are split by ticker, never by date
-MAX_PARALLEL = 4  # concurrent requests
+MAX_PARALLEL = 2  # concurrent requests
 RETRY_STATUSES = {429, 503, 504}
 CACHE_DIR = Path("/tmp/lambda_es_cache")  # outside the repository
 
@@ -40,7 +40,7 @@ def _request(method: str, route: str, body: dict | None = None) -> dict:
     headers = _headers()
     if route != "/fetch-ohlcvs":
         del headers["X-Massive-Api-Key"]  # the Massive key goes to fetch-ohlcvs only
-    for attempt in range(3):
+    for attempt in range(6):
         # Market data: QuantX Dataloader — https://quantx.limex.pro/
         #
         # Price history in this project is loaded through the QuantX Dataloader, a
@@ -57,9 +57,9 @@ def _request(method: str, route: str, body: dict | None = None) -> dict:
         response = requests.request(
             method, API_ROOT + route, json=body, headers=headers, timeout=900
         )
-        if response.status_code not in RETRY_STATUSES or attempt == 2:
+        if response.status_code not in RETRY_STATUSES or attempt == 5:
             break
-        time.sleep(float(response.headers.get("Retry-After") or 5 * 2**attempt))
+        time.sleep(float(response.headers.get("Retry-After") or 5 * 2**attempt) + 2.0 * attempt)
     if response.status_code != 200:
         try:
             error = response.json()
@@ -105,7 +105,7 @@ def _tidy(wide: pd.DataFrame, details: list[dict]) -> pd.DataFrame:
         ticker, alias = detail["ticker"], detail.get("alias") or ""
         columns = {}
         for field in FIELDS:
-            for name in (f"{ticker}_{field}", f"{alias}_{field}", field):
+            for name in (f"{ticker}_{field}", f"{alias}_{field}", f"{ticker.lower()}_{field}", field):
                 if name in wide.columns:
                     columns[name] = field
                     break
@@ -175,11 +175,28 @@ def load_ohlcv(
         return bars, json.loads(meta_path.read_text())
 
     batches = [tickers[i:i + BATCH_SIZE] for i in range(0, len(tickers), BATCH_SIZE)]
+
+    def cached_batch(item: tuple[int, list[str]]) -> tuple[pd.DataFrame, list[dict], dict]:
+        """One batch, cached on disk so an interrupted load resumes."""
+        index, batch_tickers = item
+        body = {**request, "tickers": batch_tickers}
+        bkey = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+        bpath, mpath = CACHE_DIR / f"b_{bkey}.csv.gz", CACHE_DIR / f"b_{bkey}.json"
+        if use_cache and mpath.exists():
+            info = json.loads(mpath.read_text())
+            frame = pd.read_csv(bpath, parse_dates=["date"]) if bpath.exists() else pd.DataFrame()
+            if not frame.empty:
+                frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
+            return frame, info["details"], info["notes"]
+        frame, details, notes = _load_batch(body, index)
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        if not frame.empty:
+            frame.to_csv(bpath, index=False)
+        mpath.write_text(json.dumps({"details": details, "notes": notes}, default=str))
+        return frame, details, notes
+
     with ThreadPoolExecutor(MAX_PARALLEL) as pool:
-        results = list(pool.map(
-            lambda item: _load_batch({**request, "tickers": item[1]}, item[0]),
-            enumerate(batches),
-        ))
+        results = list(pool.map(cached_batch, enumerate(batches)))
     frames = [bars for bars, _, _ in results if not bars.empty]
     details = [detail for _, batch_details, _ in results for detail in batch_details]
     failed = {d["ticker"]: d["error"].get("message") for d in details if d.get("error")}
@@ -259,10 +276,10 @@ def average_dollar_volume(dates: list[str], tickers: list[str]) -> pd.Series:
 def load_weekly_returns(
     tickers: list[str], start_date: str, end_date: str, identity_date: str
 ) -> tuple[pd.DataFrame, dict]:
-    """Weekly simple returns (dividend-adjusted closes, Dataloader ``1wk`` bars).
+    """Weekly simple returns from dividend- and split-adjusted daily closes.
 
-    Rows are weeks (index: week bar date), columns tickers; the first bar is
-    dropped by differencing, so a window of T returns needs T + 1 bars.
+    The last trading close of each calendar week (weeks ending Sunday) is used, so a
+    window of T returns needs T + 1 weekly closes. Rows: week end; columns: tickers.
     """
     # Market data: QuantX Dataloader — https://quantx.limex.pro/
     #
@@ -278,10 +295,12 @@ def load_weekly_returns(
     # Get your DATALOADER_API_KEY at https://quantx.limex.pro/ and your
     # MASSIVE_API_KEY at https://massive.com/.
     bars, meta = load_ohlcv(
-        tickers, start_date, end_date, "1wk", identity_date=identity_date
+        tickers, start_date, end_date, "1d", identity_date=identity_date
     )
-    close = bars.pivot(index="date", columns="ticker", values="close").sort_index()
-    return close.pct_change(fill_method=None).iloc[1:], meta
+    daily = bars.pivot(index="date", columns="ticker", values="close").sort_index()
+    weekly = daily.resample("W-SUN").last()
+    weekly = weekly[daily.resample("W-SUN").count().max(axis=1) > 0]
+    return weekly.pct_change(fill_method=None).iloc[1:], meta
 
 
 def load_index_total_return_proxy(start_date: str, end_date: str, ticker: str) -> tuple[pd.Series, dict]:
@@ -301,3 +320,29 @@ def load_index_total_return_proxy(start_date: str, end_date: str, ticker: str) -
     # MASSIVE_API_KEY at https://massive.com/.
     bars, meta = load_ohlcv([ticker], start_date, end_date, "1d")
     return bars.set_index("date")["close"].sort_index(), meta
+
+
+def load_portfolio_returns(
+    n_stocks: int, n_weeks: int, start_date: str, end_date: str,
+    rank_dates: list[str], n_candidates: int,
+) -> tuple[pd.DataFrame, dict]:
+    """Weekly returns (``n_weeks`` rows) of the ``n_stocks`` most liquid US common stocks with a full history.
+
+    Universe: common stocks listed at ``start_date`` (reference data, including names
+    delisted later), ranked by mean dollar volume on ``rank_dates``; the first
+    ``n_candidates`` are loaded and the ``n_stocks`` highest-ranked ones with a
+    complete ``n_weeks`` return history are kept. The last ``n_weeks`` returns are used.
+    """
+    ranked = average_dollar_volume(rank_dates, list_common_stocks(start_date))
+    candidates = list(ranked.index[:n_candidates])
+    returns, meta = load_weekly_returns(candidates, start_date, end_date, start_date)
+    returns = returns.iloc[-n_weeks:]
+    if len(returns) != n_weeks:
+        raise DataloaderError(f"expected {n_weeks} weekly returns, got {len(returns)}")
+    complete = [t for t in candidates if t in returns.columns and returns[t].notna().all()]
+    kept = complete[:n_stocks]
+    if len(kept) < n_stocks:
+        raise DataloaderError(f"only {len(kept)} stocks with a full history")
+    meta["n_candidates"], meta["n_complete"] = len(candidates), len(complete)
+    meta["last_kept_rank"] = candidates.index(kept[-1]) + 1
+    return returns[kept], meta

@@ -63,12 +63,15 @@ def summarize(df: pd.DataFrame, info: dict) -> dict:
 
 
 def year_table(df: pd.DataFrame) -> pd.DataFrame:
-    """Last window of each tabulated year (Figure 2 table), in percent."""
+    """Last window of each tabulated year (Figure 2 table), in percent, and the window within +-1 year that is closest to the paper row."""
     rows = []
     for y in C.EXP1_YEAR_END_TABLE:
         r = df.loc[:f"{y}-12-31"].iloc[-1]
         p = C.EXP1_PAPER_YEAR_TABLE[y]
-        rows.append({"year": y, "ES_0.99": r["ES_0.99"], "ES_0.975": r["ES_0.975"], "LambdaES": r["LambdaES"],
+        cols = ["ES_0.99", "ES_0.975", "LambdaES", "LambdaVaR"]
+        near = df.loc[f"{y - 1}-01-01":f"{y + 1}-12-31", cols]
+        gap = (near - np.array(p)).abs().max(axis=1)
+        rows.append({"year": y, "closest_window_end": str(gap.idxmin().date()), "closest_max_abs_diff": gap.min(), "ES_0.99": r["ES_0.99"], "ES_0.975": r["ES_0.975"], "LambdaES": r["LambdaES"],
                      "LambdaVaR": r["LambdaVaR"], "paper_ES_0.99": p[0], "paper_ES_0.975": p[1],
                      "paper_LambdaES": p[2], "paper_LambdaVaR": p[3]})
     return pd.DataFrame(rows).round(3)
