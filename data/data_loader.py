@@ -324,25 +324,37 @@ def load_index_total_return_proxy(start_date: str, end_date: str, ticker: str) -
 
 def load_portfolio_returns(
     n_stocks: int, n_weeks: int, start_date: str, end_date: str,
-    rank_dates: list[str], n_candidates: int,
+    rank_dates: list[str], n_candidates: int, max_weekly_return: float,
 ) -> tuple[pd.DataFrame, dict]:
     """Weekly returns (``n_weeks`` rows) of the ``n_stocks`` most liquid US common stocks with a full history.
 
     Universe: common stocks listed at ``start_date`` (reference data, including names
     delisted later), ranked by mean dollar volume on ``rank_dates``; the first
     ``n_candidates`` are loaded and the ``n_stocks`` highest-ranked ones with a
-    complete ``n_weeks`` return history are kept. The last ``n_weeks`` returns are used.
+    complete ``n_weeks`` return history are kept. Stocks with a weekly return above
+    ``max_weekly_return`` are screened out as data defects (unadjusted reverse splits, stale illiquid prints). The last ``n_weeks`` returns are used.
     """
+    key = hashlib.sha256(json.dumps([n_stocks, n_weeks, start_date, end_date, rank_dates, n_candidates, max_weekly_return]).encode()).hexdigest()[:16]
+    rpath, mpath = CACHE_DIR / f"p_{key}.csv.gz", CACHE_DIR / f"p_{key}.json"
+    if rpath.exists() and mpath.exists():
+        return pd.read_csv(rpath, index_col=0, parse_dates=True), json.loads(mpath.read_text())
     ranked = average_dollar_volume(rank_dates, list_common_stocks(start_date))
     candidates = list(ranked.index[:n_candidates])
     returns, meta = load_weekly_returns(candidates, start_date, end_date, start_date)
     returns = returns.iloc[-n_weeks:]
     if len(returns) != n_weeks:
         raise DataloaderError(f"expected {n_weeks} weekly returns, got {len(returns)}")
-    complete = [t for t in candidates if t in returns.columns and returns[t].notna().all()]
+    full = [t for t in candidates if t in returns.columns and returns[t].notna().all()]
+    screened = [t for t in full if returns[t].max() > max_weekly_return]
+    complete = [t for t in full if t not in screened]
+    meta["screened_out"] = {t: float(returns[t].max()) for t in screened}
     kept = complete[:n_stocks]
     if len(kept) < n_stocks:
         raise DataloaderError(f"only {len(kept)} stocks with a full history")
     meta["n_candidates"], meta["n_complete"] = len(candidates), len(complete)
     meta["last_kept_rank"] = candidates.index(kept[-1]) + 1
+    meta["kept"] = kept
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    returns[kept].to_csv(rpath)
+    mpath.write_text(json.dumps(meta, default=str))
     return returns[kept], meta

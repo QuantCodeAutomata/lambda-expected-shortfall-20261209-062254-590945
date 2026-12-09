@@ -3,6 +3,7 @@
 from typing import Callable
 
 import numpy as np
+from scipy.optimize import brentq
 
 LambdaFn = Callable[[float], float]
 
@@ -123,3 +124,17 @@ def rolling_risk(
         es_lam, level = emp.lambda_es(lam, tol)
         out[row] = (emp.lambda_var(lam, tol), es_lam, level, emp.es(alpha_low), emp.es(alpha_high))
     return out
+
+
+def lambda_es_fixed_point(
+    es_of_alpha: Callable[[float], float], lam: LambdaFn, lo: float, hi: float, xtol: float = 1e-15
+) -> float:
+    """Lambda-ES as the root of h(x) = ES_{Lambda(x)} - x on [lo, hi] (Eq. 12; h(lo) >= 0 >= h(hi)).
+
+    ``es_of_alpha`` returns the ordinary ES at a level; used for distributions with
+    closed-form or quadrature ES, where the sorted-sample bisection of ``EmpiricalLoss`` does not apply.
+    """
+    h = lambda x: es_of_alpha(lam(x)) - x
+    if h(lo) < 0.0 or h(hi) > 0.0:
+        raise ValueError("bracket does not contain the Lambda-ES crossing")
+    return float(brentq(h, lo, hi, xtol=xtol, rtol=4 * np.finfo(float).eps, maxiter=500))

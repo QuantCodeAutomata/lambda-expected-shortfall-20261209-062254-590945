@@ -33,6 +33,7 @@ PORT_N_WEEKS = 595  # weekly return observations per stock (Section 5.3)
 PORT_WINDOW = 260  # weeks in the estimation window (Sections 5.2, 5.3)
 PORT_RANK_DATES = ["2004-10-18", "2004-10-19", "2004-10-20", "2004-10-21", "2004-10-22"]  # days used to rank stocks by dollar volume before the sample start
 PORT_CANDIDATES = 800  # liquidity-ranked candidates loaded before the full-history filter
+PORT_MAX_WEEKLY_RETURN = 2.0  # screen: stocks with a weekly return above 200% are treated as data defects (not specified in the paper)
 PORT_LAMBDA_C = 0.0583  # logistic location in decimal weekly loss (Eq. 35)
 PORT_LAMBDA_BETA = 119.9  # logistic steepness (Eq. 35)
 PORT_WEIGHT_THRESHOLD = 1e-6  # weight above which a stock counts as held (paper does not specify)
