@@ -1,0 +1,36 @@
+{
+  "bisection": {
+    "min": 12,
+    "max": 16,
+    "average": 14.88,
+    "total": 387,
+    "paper_min": 11,
+    "paper_max": 15,
+    "paper_average": 14.0,
+    "paper_total": 363
+  },
+  "newton": {
+    "min": 2,
+    "max": 5,
+    "average": 3.54,
+    "total": 92,
+    "paper_min": 4,
+    "paper_max": 6,
+    "paper_average": 5.3,
+    "paper_total": 139
+  },
+  "max_abs_diff_optimal_value": 9.918952690382565e-07,
+  "alpha_star_range": [
+    0.9519585814642727,
+    0.9908711033315953
+  ],
+  "first_window": {
+    "v_star": 0.032463245792236944,
+    "newton_step_flags": [
+      false,
+      true,
+      true,
+      true
+    ]
+  }
+}

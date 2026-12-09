@@ -1,0 +1,41 @@
+{
+  "n_weeks": 260,
+  "n_stocks": 442,
+  "crossings": {
+    "0.95": {
+      "budget": 0.03374254396024654,
+      "LambdaES_return": 0.0025265990461347124,
+      "ES_0.95_return": 0.002526484107567231,
+      "abs_diff": 1.149385674813902e-07
+    },
+    "0.90": {
+      "budget": 0.03997452395883053,
+      "LambdaES_return": 0.005344382954038442,
+      "ES_0.90_return": 0.0053442600809111215,
+      "abs_diff": 1.2287312732041367e-07
+    }
+  },
+  "prop6_max_LambdaES_minus_budget": 4.191091917959966e-15,
+  "lambda_between_ES95_and_ES90_for_budgets_with_level_in_0.90_0.95": {
+    "0.0337": true,
+    "0.0340": true,
+    "0.0345": true,
+    "0.0350": true,
+    "0.0355": true,
+    "0.0360": true,
+    "0.0365": true,
+    "0.0370": true,
+    "0.0375": true,
+    "0.0380": true,
+    "0.0385": true,
+    "0.0390": true,
+    "0.0395": true
+  },
+  "screened_out": {
+    "FRO": 3.229382669076382,
+    "EP": 2.2000000000000006
+  },
+  "n_candidates": 800,
+  "n_complete": 470,
+  "last_kept_rank": 756
+}

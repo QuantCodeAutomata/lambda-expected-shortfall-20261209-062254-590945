@@ -64,9 +64,11 @@ def max_return_given_es(losses: np.ndarray, mu: np.ndarray, alpha: float, budget
     block, t, n = _ru_blocks(losses)
     budget_row = csr_matrix(np.concatenate([np.zeros(n), [1.0], np.full(t, 1.0 / ((1.0 - alpha) * t))])[None, :])
     c = np.concatenate([-mu, [0.0], np.zeros(t)])
-    res = linprog(c, A_ub=vstack([block, budget_row], format="csr"), b_ub=np.concatenate([np.zeros(t), [budget]]),
-                  A_eq=_simplex_row(n, t), b_eq=[1.0],
-                  bounds=[(0, None)] * n + [(None, None)] + [(0, None)] * t, method="highs")
+    a_ub, b_ub = vstack([block, budget_row], format="csr"), np.concatenate([np.zeros(t), [budget]])
+    bounds = [(0, None)] * n + [(None, None)] + [(0, None)] * t
+    if budget < min_es(losses, alpha).value - 1e-9:  # infeasible; the HiGHS presolve can fail on such models
+        return None
+    res = linprog(c, A_ub=a_ub, b_ub=b_ub, A_eq=_simplex_row(n, t), b_eq=[1.0], bounds=bounds, method="highs")
     if res.status == 2:
         return None
     if res.status != 0:
@@ -129,7 +131,7 @@ def minimise_lambda_es(
             if not atom:
                 slope = (sol.value - var_lo) / (1.0 - alpha) * dlam(x) - 1.0
                 cand = x - g / slope
-                if lo < cand < hi:
+                if lo - 1e-12 <= cand <= hi + 1e-12:  # closed bracket up to rounding: v* can equal psi(1) when psi is flat near Lambda(v*)
                     x_next, used_newton = cand, True
         x = x_next
     raise RuntimeError("Lambda-ES iteration did not converge")
